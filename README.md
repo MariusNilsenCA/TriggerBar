@@ -37,3 +37,17 @@ Change the settings by editing the values at the top of `TriggerBar.lua`:
 ## Debug command
 
 Type `/trigbar`, then hold both triggers over a unit or item for 4 seconds. The addon prints what it detects to chat.
+
+## Install with WoWDeck (Steam Deck)
+
+In WoWDeck, go to **Get Addons → Manual Install** and paste:
+
+```
+MariusNilsenCA/TriggerBar
+```
+
+WoWDeck installs the latest release and finds updates by itself.
+
+## Making a release
+
+Push a version tag, for example `v1.0.1`. GitHub Actions then builds `TriggerBar-v1.0.1-forever.zip` and a `release.json`, and publishes them as a release.

@@ -1,0 +1,46 @@
+# Builds a ready-to-install release whenever a version tag (v1.0.0, v1.2.3 ...) is pushed.
+# The zip name ends in -forever.zip and a release.json is attached, so addon managers
+# such as WoWDeck and WowUp know the release is for WoW Forever.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build zip and release.json
+        run: |
+          ADDON="${{ github.event.repository.name }}"
+          TAG="${GITHUB_REF_NAME}"
+          INTERFACE=$(grep -m1 '^## Interface:' "$ADDON.toc" | sed 's/[^0-9]//g')
+          ZIP="$ADDON-$TAG-forever.zip"
+
+          mkdir -p "build/$ADDON"
+          cp "$ADDON.toc" *.lua "build/$ADDON/"
+          [ -f README.md ] && cp README.md "build/$ADDON/"
+          sed -i "s/^## Version:.*/## Version: $TAG/" "build/$ADDON/$ADDON.toc"
+          grep -q '^## Version:' "build/$ADDON/$ADDON.toc" || sed -i "/^## Title:/a ## Version: $TAG" "build/$ADDON/$ADDON.toc"
+          (cd build && zip -r "../$ZIP" "$ADDON")
+
+          cat > release.json <<JSON
+          {"releases":[{"name":"$ADDON","version":"$TAG","filename":"$ZIP","nolib":false,"metadata":[{"flavor":"forever","interface":$INTERFACE}]}]}
+          JSON
+          cat release.json
+          echo "ZIP=$ZIP" >> "$GITHUB_ENV"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "$ZIP" release.json \
+            --title "${{ github.event.repository.name }} $GITHUB_REF_NAME" \
+            --generate-notes
