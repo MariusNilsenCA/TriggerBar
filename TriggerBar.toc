@@ -1,0 +1,5 @@
+## Interface: 16001
+## Title: TriggerBar
+## Notes: Shows the Gamepad Action Bar while a trigger is held
+## OptionalDeps: QuietUI
+TriggerBar.lua

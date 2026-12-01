@@ -1,0 +1,39 @@
+# TriggerBar
+
+A World of Warcraft addon for playing with a gamepad.
+
+## What it does
+
+- **Cross bar:** the gamepad action bar is fully visible while you hold a trigger or shoulder button, or while you have a target. Otherwise it goes back to the game's normal fade.
+- **Reticle dot:** the gamepad reticle stays hidden and fades in while you hold **both** triggers.
+- **Name display:** while the dot is visible, the name of the unit or object under it is shown above the dot:
+  - units are colored by class (players) or reaction (NPCs), with Elite, Rare, Boss, Dead and AFK tags
+  - items and world objects (loot, chests, nodes) are shown in gold
+  - incomplete quest objectives (for example `3/8 Boars slain`) are listed under the name
+- Values the game marks as secret in combat are skipped, so the addon doesn't throw errors.
+
+## Install
+
+Copy the `TriggerBar` folder into your game's `Interface/AddOns/` folder.
+
+`QuietUI` is listed as an optional dependency. If it's installed, it loads before TriggerBar.
+
+## Settings
+
+Change the settings by editing the values at the top of `TriggerBar.lua`:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `DOT_FADE_SPEED` | `8` | Reticle fade speed (100 = instant) |
+| `SHOW_NAMES` | `true` | Show the name above the dot |
+| `SHOW_OBJECTS` | `true` | Show names of items and objects |
+| `SHOW_QUESTS` | `true` | Show incomplete quest objectives |
+| `SHOW_TYPE` | `false` | Show race or creature type |
+| `SHOW_LEVEL` | `false` | Show the level |
+| `SHOW_GUILD` | `false` | Show the `<guild>` line |
+| `NAME_SIZE` / `INFO_SIZE` | `14` / `11` | Font sizes |
+| `NAME_OFFSET_Y` | `10` | Space between the dot and the text |
+
+## Debug command
+
+Type `/trigbar`, then hold both triggers over a unit or item for 4 seconds. The addon prints what it detects to chat.
