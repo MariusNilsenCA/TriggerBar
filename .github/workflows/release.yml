@@ -1,12 +1,11 @@
-# Builds a ready-to-install release whenever a version tag (v1.0.0, v1.2.3 ...) is pushed.
+# When a release is published on GitHub (tag like v1.0.0), this builds the addon zip and attaches it.
 # The zip name ends in -forever.zip and a release.json is attached, so addon managers
 # such as WoWDeck and WowUp know the release is for WoW Forever.
 name: Release
 
 on:
-  push:
-    tags:
-      - "v*"
+  release:
+    types: [published]
 
 permissions:
   contents: write
@@ -41,6 +40,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" "$ZIP" release.json \
-            --title "${{ github.event.repository.name }} $GITHUB_REF_NAME" \
-            --generate-notes
+          gh release upload "$GITHUB_REF_NAME" "$ZIP" release.json --clobber
