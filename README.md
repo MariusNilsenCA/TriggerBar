@@ -10,6 +10,7 @@ A World of Warcraft addon for playing with a gamepad.
   - units are colored by class (players) or reaction (NPCs), with Elite, Rare, Boss, Dead and AFK tags
   - items and world objects (loot, chests, nodes) are shown in gold
   - incomplete quest objectives (for example `3/8 Boars slain`) are listed under the name
+- **Hidden elements:** some parts of the controller UI are see-through unless you hold a button. By default the left shoulder icon (`GamepadMainActionBarFramePageUnit.LeftShoulderIcon`) only shows while you hold LB or RB.
 - Values the game marks as secret in combat are skipped, so the addon doesn't throw errors.
 
 ## Install
@@ -33,6 +34,19 @@ Change the settings by editing the values at the top of `TriggerBar.lua`:
 | `SHOW_GUILD` | `false` | Show the `<guild>` line |
 | `NAME_SIZE` / `INFO_SIZE` | `14` / `11` | Font sizes |
 | `NAME_OFFSET_Y` | `10` | Space between the dot and the text |
+
+## Hiding more elements
+
+Find the element's name with `/fstack` in the game. Then add a line to the `HIDDEN` list in `TriggerBar.lua`:
+
+```lua
+local HIDDEN = {
+  { path = "GamepadMainActionBarFramePageUnit.LeftShoulderIcon", show = Shoulders },
+  { path = "SomeFrame.SomePart", show = Shoulders },
+}
+```
+
+`show` decides when the element is visible. `Shoulders` means while LB or RB is held; `BothTriggers` means while both triggers are held.
 
 ## Debug command
 

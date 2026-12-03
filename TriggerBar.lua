@@ -49,6 +49,52 @@ local function InitReticle()
 end
 
 ---------------------------------------------------------------------------
+-- Hidden elements
+---------------------------------------------------------------------------
+
+local function Shoulders()
+  return IsKeyDown("PADLSHOULDER") or IsKeyDown("PADRSHOULDER")
+end
+
+-- UI elements that are see-through unless "show" returns true.
+-- "path" is the name from /fstack; a dot means "a part of" the frame before it.
+local HIDDEN = {
+  { path = "GamepadMainActionBarFramePageUnit.LeftShoulderIcon", show = Shoulders },
+}
+
+-- Finds the element for a path like "FrameName.Part.Part".
+local function Resolve(path)
+  local obj
+  for part in path:gmatch("[^%.]+") do
+    if obj == nil then obj = _G[part] else obj = obj[part] end
+    if type(obj) ~= "table" then return nil end
+  end
+  return obj
+end
+
+local function UpdateHidden()
+  for _, h in ipairs(HIDDEN) do
+    if not h.obj then
+      local obj = Resolve(h.path)
+      local mt = obj and getmetatable(obj)
+      local api = mt and mt.__index
+      if type(api) == "table" and api.SetAlpha and api.GetAlpha then
+        h.obj, h.set = obj, api.SetAlpha
+        h.game = api.GetAlpha(obj) or 1   -- alpha that the game wants
+        hooksecurefunc(obj, "SetAlpha", function(self, a)
+          h.game = a or 0
+          h.set(self, h.visible and h.game or 0)
+        end)
+      end
+    end
+    if h.obj then
+      h.visible = h.show() and true or false
+      h.set(h.obj, h.visible and h.game or 0)
+    end
+  end
+end
+
+---------------------------------------------------------------------------
 -- Name display
 ---------------------------------------------------------------------------
 
@@ -284,6 +330,9 @@ local nameT = 0
 
 f:SetScript("OnUpdate", function(_, elapsed)
   local both = BothTriggers() and true or false
+
+  -- Hidden elements: see-through unless their button is held
+  UpdateHidden()
 
   -- Reticle: faded out, fades in while both triggers are held
   if not RET and GamepadReticle then InitReticle() end
