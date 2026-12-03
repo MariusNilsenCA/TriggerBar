@@ -48,9 +48,12 @@ local HIDDEN = {
 
 `show` decides when the element is visible. `Shoulders` means while LB or RB is held; `BothTriggers` means while both triggers are held.
 
-## Debug command
+## Debug commands
 
-Type `/trigbar`, then hold both triggers over a unit or item for 4 seconds. The addon prints what it detects to chat.
+Type `/trigbar hidden`, then hold LB or RB for 4 seconds. The addon prints whether each hidden element was found, whether it is shown, and its alpha.
+
+
+Type `/trigbar` (on its own), then hold both triggers over a unit or item for 4 seconds. The addon prints what it detects to chat.
 
 ## Install with WoWDeck (Steam Deck)
 

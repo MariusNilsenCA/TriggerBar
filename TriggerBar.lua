@@ -75,6 +75,8 @@ local function Resolve(path)
   return obj
 end
 
+-- Shown: full alpha, and shown again if the game hid it (not possible for
+-- protected frames in combat). Hidden: alpha 0.
 local function UpdateHidden()
   for _, h in ipairs(HIDDEN) do
     if not h.obj then
@@ -83,16 +85,18 @@ local function UpdateHidden()
       local api = mt and mt.__index
       if type(api) == "table" and api.SetAlpha and api.GetAlpha then
         h.obj, h.set = obj, api.SetAlpha
-        h.game = api.GetAlpha(obj) or 1   -- alpha that the game wants
-        hooksecurefunc(obj, "SetAlpha", function(self, a)
-          h.game = a or 0
-          h.set(self, h.visible and h.game or 0)
+        hooksecurefunc(obj, "SetAlpha", function(self)
+          h.set(self, h.visible and 1 or 0)
         end)
       end
     end
     if h.obj then
       h.visible = h.show() and true or false
-      h.set(h.obj, h.visible and h.game or 0)
+      if h.visible and h.obj.IsShown and not h.obj:IsShown() then
+        local locked = h.obj.IsProtected and h.obj:IsProtected() and InCombatLockdown()
+        if not locked then pcall(h.obj.Show, h.obj) end
+      end
+      h.set(h.obj, h.visible and 1 or 0)
     end
   end
 end
@@ -376,7 +380,24 @@ end)
 
 -- Test command: /trigbar, then hold both triggers over a unit or item for 4 seconds
 SLASH_TRIGBAR1 = "/trigbar"
-SlashCmdList["TRIGBAR"] = function()
+SlashCmdList["TRIGBAR"] = function(msg)
+  if (msg or ""):lower():match("hidden") then
+    print("TriggerBar: hold LB or RB now, for 4 seconds.")
+    C_Timer.After(4, function()
+      print("LB held:", IsKeyDown("PADLSHOULDER"), "RB held:", IsKeyDown("PADRSHOULDER"))
+      for _, h in ipairs(HIDDEN) do
+        local o = h.obj or Resolve(h.path)
+        if not o then
+          print(h.path, "NOT FOUND")
+        else
+          local p = o.GetParent and o:GetParent()
+          print(h.path, "shown", o.IsShown and o:IsShown(), "visible", o.IsVisible and o:IsVisible(),
+            "alpha", o.GetAlpha and o:GetAlpha(), "parent visible", p and p.IsVisible and p:IsVisible())
+        end
+      end
+    end)
+    return
+  end
   print("TriggerBar: hold both triggers over a unit or item for 4 seconds.")
   C_Timer.After(4, function()
     for _, u in ipairs(UNITS) do
