@@ -10,7 +10,7 @@ A World of Warcraft addon for playing with a gamepad.
   - units are colored by class (players) or reaction (NPCs), with Elite, Rare, Boss, Dead and AFK tags
   - items and world objects (loot, chests, nodes) are shown in gold
   - incomplete quest objectives (for example `3/8 Boars slain`) are listed under the name
-- **Hidden elements:** some parts of the controller UI are see-through unless you hold a button. By default the left shoulder icon (`GamepadMainActionBarFramePageUnit.LeftShoulderIcon`) only shows while you hold LB or RB.
+- **Hidden elements:** some parts of the controller UI are see-through unless you hold a button. By default the left and right shoulder icons and their backgrounds (`LeftShoulderIcon`, `LeftShoulderBackground`, `RightShoulderIcon`, `RightShoulderBackground` on `GamepadMainActionBarFramePageUnit`) only show while you hold LB or RB.
 - Values the game marks as secret in combat are skipped, so the addon doesn't throw errors.
 
 ## Install

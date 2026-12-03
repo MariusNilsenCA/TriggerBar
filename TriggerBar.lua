@@ -59,7 +59,10 @@ end
 -- UI elements that are see-through unless "show" returns true.
 -- "path" is the name from /fstack; a dot means "a part of" the frame before it.
 local HIDDEN = {
-  { path = "GamepadMainActionBarFramePageUnit.LeftShoulderIcon", show = Shoulders },
+  { path = "GamepadMainActionBarFramePageUnit.LeftShoulderIcon",        show = Shoulders },
+  { path = "GamepadMainActionBarFramePageUnit.LeftShoulderBackground",  show = Shoulders },
+  { path = "GamepadMainActionBarFramePageUnit.RightShoulderIcon",       show = Shoulders },
+  { path = "GamepadMainActionBarFramePageUnit.RightShoulderBackground", show = Shoulders },
 }
 
 -- Finds the element for a path like "FrameName.Part.Part".
