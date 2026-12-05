@@ -66,10 +66,14 @@ local HIDDEN = {
 }
 
 -- Finds the element for a path like "FrameName.Part.Part".
+-- A part like "#3" means the 3rd texture/text of the frame (for parts without a name).
 local function Resolve(path)
   local obj
   for part in path:gmatch("[^%.]+") do
-    if obj == nil then obj = _G[part] else obj = obj[part] end
+    local n = part:match("^#(%d+)$")
+    if obj == nil then obj = _G[part]
+    elseif n and obj.GetRegions then obj = select(tonumber(n), obj:GetRegions())
+    else obj = obj[part] end
     if type(obj) ~= "table" then return nil end
   end
   return obj
@@ -380,7 +384,83 @@ end)
 
 -- Test command: /trigbar, then hold both triggers over a unit or item for 4 seconds
 SLASH_TRIGBAR1 = "/trigbar"
+-- Lists the textures under the controller UI, to find names for HIDDEN.
+local LIST_ROOTS = { "GamepadMainActionBarFrame" }
+local LIST_MAX = 60
+
+local function KeyOf(parent, obj)
+  for k, v in pairs(parent) do
+    if v == obj and type(k) == "string" then return k end
+  end
+end
+
+local function ListTextures(word)
+  local count = 0
+  local function out(...)
+    count = count + 1
+    if count <= LIST_MAX then print(...) end
+  end
+  local function walk(obj, path, depth)
+    if obj.GetRegions then
+      for i, r in ipairs({ obj:GetRegions() }) do
+        if r.GetObjectType and r:GetObjectType() == "Texture" then
+          local rpath = path .. "." .. (KeyOf(obj, r) or ("#" .. i))
+          local tex = (r.GetAtlas and r:GetAtlas()) or (r.GetTexture and r:GetTexture()) or ""
+          local text = (rpath .. " " .. tostring(tex)):lower()
+          if word == "" or text:find(word, 1, true) then
+            out(rpath, tostring(tex), r:IsShown() and "shown" or "hidden")
+          end
+        end
+      end
+    end
+    if depth < 4 and obj.GetChildren then
+      for _, c in ipairs({ obj:GetChildren() }) do
+        local name = c.GetName and c:GetName()
+        walk(c, name or (path .. "." .. (KeyOf(obj, c) or "?")), depth + 1)
+      end
+    end
+  end
+  for _, root in ipairs(LIST_ROOTS) do
+    local obj = _G[root]
+    if obj then walk(obj, root, 0) else print(root, "NOT FOUND") end
+  end
+  if count > LIST_MAX then
+    print("... " .. (count - LIST_MAX) .. " more. Add a word to narrow it: /trigbar list shadow")
+  elseif count == 0 then
+    print("TriggerBar: no textures found" .. (word ~= "" and (" with '" .. word .. "'") or "") .. ".")
+  end
+end
+
+-- Hides or shows one element, to test which one is the right one.
+local tried = {}
+local function Try(path)
+  local obj = Resolve(path)
+  local mt = obj and getmetatable(obj)
+  local api = mt and mt.__index
+  if not (type(api) == "table" and api.SetAlpha) then
+    print("TriggerBar: '" .. path .. "' not found.")
+    return
+  end
+  if tried[path] then
+    api.SetAlpha(obj, tried[path])
+    tried[path] = nil
+    print("TriggerBar: '" .. path .. "' is back.")
+  else
+    tried[path] = api.GetAlpha(obj) or 1
+    api.SetAlpha(obj, 0)
+    print("TriggerBar: '" .. path .. "' is hidden. Type the same command again to bring it back.")
+  end
+end
+
 SlashCmdList["TRIGBAR"] = function(msg)
+  local cmd, rest = (msg or ""):match("^%s*(%S*)%s*(.-)%s*$")
+  if cmd:lower() == "list" then
+    ListTextures(rest:lower())
+    return
+  elseif cmd:lower() == "try" then
+    if rest == "" then print("Usage: /trigbar try Frame.Part") else Try(rest) end
+    return
+  end
   if (msg or ""):lower():match("hidden") then
     print("TriggerBar: hold LB or RB now, for 4 seconds.")
     C_Timer.After(4, function()

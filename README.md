@@ -48,10 +48,18 @@ local HIDDEN = {
 
 `show` decides when the element is visible. `Shoulders` means while LB or RB is held; `BothTriggers` means while both triggers are held.
 
+## Finding an element's name
+
+Some elements, like textures, don't show up in `/fstack`. These commands help:
+
+- `/trigbar list` prints every texture in the controller UI: its name, its image name, and whether it is shown. Add a word to search, for example `/trigbar list shadow`.
+- `/trigbar try Name.Part` hides one element so you can see if it's the right one. Type the same command again to bring it back. Example: `/trigbar try GamepadMainActionBarFrame.#2`.
+
+A name like `.#2` means the 2nd unnamed texture of that frame. You can use it in the `HIDDEN` list the same way.
+
 ## Debug commands
 
 Type `/trigbar hidden`, then hold LB or RB for 4 seconds. The addon prints whether each hidden element was found, whether it is shown, and its alpha.
-
 
 Type `/trigbar` (on its own), then hold both triggers over a unit or item for 4 seconds. The addon prints what it detects to chat.
 
