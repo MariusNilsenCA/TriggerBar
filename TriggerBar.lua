@@ -56,13 +56,20 @@ local function Shoulders()
   return IsKeyDown("PADLSHOULDER") or IsKeyDown("PADRSHOULDER")
 end
 
+local function Never()
+  return false
+end
+
 -- UI elements that are see-through unless "show" returns true.
 -- "path" is the name from /fstack; a dot means "a part of" the frame before it.
+-- "match" hides every named element whose name fits the pattern (Lua pattern:
+-- ^ = name starts here, $ = name ends here, .* = anything in between).
 local HIDDEN = {
   { path = "GamepadMainActionBarFramePageUnit.LeftShoulderIcon",        show = Shoulders },
   { path = "GamepadMainActionBarFramePageUnit.LeftShoulderBackground",  show = Shoulders },
   { path = "GamepadMainActionBarFramePageUnit.RightShoulderIcon",       show = Shoulders },
   { path = "GamepadMainActionBarFramePageUnit.RightShoulderBackground", show = Shoulders },
+  { match = "^Gamepad.*BackgroundFocus$",                               show = Never },  -- the shadow
 }
 
 -- Finds the element for a path like "FrameName.Part.Part".
@@ -79,29 +86,57 @@ local function Resolve(path)
   return obj
 end
 
+-- One entry per element that is found; "match" entries can find many.
+local targets, known = {}, {}
+
+local function AddTarget(obj, show, name)
+  if known[obj] then return end
+  local mt = getmetatable(obj)
+  local api = mt and mt.__index
+  if type(api) ~= "table" or not (api.SetAlpha and api.GetAlpha) then return end
+  local t = { obj = obj, set = api.SetAlpha, show = show, name = name }
+  known[obj] = t
+  targets[#targets + 1] = t
+  hooksecurefunc(obj, "SetAlpha", function(self)
+    t.set(self, t.visible and 1 or 0)
+  end)
+end
+
+-- Looks for elements that were not found yet. Matching names means going
+-- through all global names, so that only happens every few seconds.
+local scanT = 0
+local function FindTargets(elapsed)
+  scanT = scanT - elapsed
+  if scanT > 0 then return end
+  scanT = 5
+  for _, h in ipairs(HIDDEN) do
+    if h.path and not h.found then
+      local obj = Resolve(h.path)
+      if obj then
+        h.found = true
+        AddTarget(obj, h.show, h.path)
+      end
+    elseif h.match then
+      for name, obj in pairs(_G) do
+        if type(name) == "string" and type(obj) == "table" and name:find(h.match) then
+          AddTarget(obj, h.show, name)
+        end
+      end
+    end
+  end
+end
+
 -- Shown: full alpha, and shown again if the game hid it (not possible for
 -- protected frames in combat). Hidden: alpha 0.
-local function UpdateHidden()
-  for _, h in ipairs(HIDDEN) do
-    if not h.obj then
-      local obj = Resolve(h.path)
-      local mt = obj and getmetatable(obj)
-      local api = mt and mt.__index
-      if type(api) == "table" and api.SetAlpha and api.GetAlpha then
-        h.obj, h.set = obj, api.SetAlpha
-        hooksecurefunc(obj, "SetAlpha", function(self)
-          h.set(self, h.visible and 1 or 0)
-        end)
-      end
+local function UpdateHidden(elapsed)
+  FindTargets(elapsed)
+  for _, t in ipairs(targets) do
+    t.visible = t.show() and true or false
+    if t.visible and t.obj.IsShown and not t.obj:IsShown() then
+      local locked = t.obj.IsProtected and t.obj:IsProtected() and InCombatLockdown()
+      if not locked then pcall(t.obj.Show, t.obj) end
     end
-    if h.obj then
-      h.visible = h.show() and true or false
-      if h.visible and h.obj.IsShown and not h.obj:IsShown() then
-        local locked = h.obj.IsProtected and h.obj:IsProtected() and InCombatLockdown()
-        if not locked then pcall(h.obj.Show, h.obj) end
-      end
-      h.set(h.obj, h.visible and 1 or 0)
-    end
+    t.set(t.obj, t.visible and 1 or 0)
   end
 end
 
@@ -343,7 +378,7 @@ f:SetScript("OnUpdate", function(_, elapsed)
   local both = BothTriggers() and true or false
 
   -- Hidden elements: see-through unless their button is held
-  UpdateHidden()
+  UpdateHidden(elapsed)
 
   -- Reticle: faded out, fades in while both triggers are held
   if not RET and GamepadReticle then InitReticle() end
@@ -466,15 +501,15 @@ SlashCmdList["TRIGBAR"] = function(msg)
     C_Timer.After(4, function()
       print("LB held:", IsKeyDown("PADLSHOULDER"), "RB held:", IsKeyDown("PADRSHOULDER"))
       for _, h in ipairs(HIDDEN) do
-        local o = h.obj or Resolve(h.path)
-        if not o then
-          print(h.path, "NOT FOUND")
-        else
-          local p = o.GetParent and o:GetParent()
-          print(h.path, "shown", o.IsShown and o:IsShown(), "visible", o.IsVisible and o:IsVisible(),
-            "alpha", o.GetAlpha and o:GetAlpha(), "parent visible", p and p.IsVisible and p:IsVisible())
-        end
+        if h.path and not h.found then print(h.path, "NOT FOUND") end
       end
+      for _, t in ipairs(targets) do
+        local o = t.obj
+        local p = o.GetParent and o:GetParent()
+        print(t.name, "shown", o.IsShown and o:IsShown(), "visible", o.IsVisible and o:IsVisible(),
+          "alpha", o.GetAlpha and o:GetAlpha(), "parent visible", p and p.IsVisible and p:IsVisible())
+      end
+      if #targets == 0 then print("No hidden elements found yet.") end
     end)
     return
   end

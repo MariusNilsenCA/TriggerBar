@@ -10,7 +10,7 @@ A World of Warcraft addon for playing with a gamepad.
   - units are colored by class (players) or reaction (NPCs), with Elite, Rare, Boss, Dead and AFK tags
   - items and world objects (loot, chests, nodes) are shown in gold
   - incomplete quest objectives (for example `3/8 Boars slain`) are listed under the name
-- **Hidden elements:** some parts of the controller UI are see-through unless you hold a button. By default the left and right shoulder icons and their backgrounds (`LeftShoulderIcon`, `LeftShoulderBackground`, `RightShoulderIcon`, `RightShoulderBackground` on `GamepadMainActionBarFramePageUnit`) only show while you hold LB or RB.
+- **Hidden elements:** some parts of the controller UI are see-through unless you hold a button. By default the left and right shoulder icons and their backgrounds (`LeftShoulderIcon`, `LeftShoulderBackground`, `RightShoulderIcon`, `RightShoulderBackground` on `GamepadMainActionBarFramePageUnit`) only show while you hold LB or RB. The shadow behind the controller layout (every element whose name starts with `Gamepad` and ends with `BackgroundFocus`) is always hidden.
 - Values the game marks as secret in combat are skipped, so the addon doesn't throw errors.
 
 ## Install
@@ -46,7 +46,15 @@ local HIDDEN = {
 }
 ```
 
-`show` decides when the element is visible. `Shoulders` means while LB or RB is held; `BothTriggers` means while both triggers are held.
+To hide every element whose name fits a pattern, use `match` instead of `path`:
+
+```lua
+  { match = "^Gamepad.*BackgroundFocus$", show = Never },
+```
+
+`^` means the name starts there, `$` means it ends there, and `.*` means anything in between.
+
+`show` decides when the element is visible. `Shoulders` means while LB or RB is held; `BothTriggers` means while both triggers are held, and `Never` means always hidden.
 
 ## Finding an element's name
 
