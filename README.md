@@ -21,17 +21,26 @@ Copy the `TriggerBar` folder into your game's `Interface/AddOns/` folder.
 
 ## Settings
 
-Change the settings by editing the values at the top of `TriggerBar.lua`:
+Type `/trigbar` to open the settings window, or find **TriggerBar** under **Options → AddOns**. Every feature can be turned on or off there, and the changes apply right away. Settings are saved per account.
+
+| Option | Default | Meaning |
+|---|---|---|
+| Show cross bar on trigger | on | Action bar fully visible while a trigger or shoulder is held, or you have a target |
+| Hide reticle dot | on | Reticle hidden until both triggers are held |
+| Show name above the dot | on | Name display while both triggers are held |
+| Items and objects | on | Names of loot, chests and nodes |
+| Quest objectives | on | Incomplete quest objectives |
+| Race / creature type | off | Race or creature type in the info line |
+| Level | off | Level in the info line |
+| Guild | off | The `<guild>` line |
+| Hide shoulder icons | on | LB / RB icons only show while LB or RB is held |
+| Hide controller shadow | on | Shadow behind the controller layout always hidden |
+
+Font sizes, fade speed and text offset are still values at the top of `TriggerBar.lua`:
 
 | Setting | Default | Meaning |
 |---|---|---|
 | `DOT_FADE_SPEED` | `8` | Reticle fade speed (100 = instant) |
-| `SHOW_NAMES` | `true` | Show the name above the dot |
-| `SHOW_OBJECTS` | `true` | Show names of items and objects |
-| `SHOW_QUESTS` | `true` | Show incomplete quest objectives |
-| `SHOW_TYPE` | `false` | Show race or creature type |
-| `SHOW_LEVEL` | `false` | Show the level |
-| `SHOW_GUILD` | `false` | Show the `<guild>` line |
 | `NAME_SIZE` / `INFO_SIZE` | `14` / `11` | Font sizes |
 | `NAME_OFFSET_Y` | `10` | Space between the dot and the text |
 
@@ -69,7 +78,7 @@ A name like `.#2` means the 2nd unnamed texture of that frame. You can use it in
 
 Type `/trigbar hidden`, then hold LB or RB for 4 seconds. The addon prints whether each hidden element was found, whether it is shown, and its alpha.
 
-Type `/trigbar` (on its own), then hold both triggers over a unit or item for 4 seconds. The addon prints what it detects to chat.
+Type `/trigbar debug`, then hold both triggers over a unit or item for 4 seconds. The addon prints what it detects to chat.
 
 ## Install with WoWDeck (Steam Deck)
 
