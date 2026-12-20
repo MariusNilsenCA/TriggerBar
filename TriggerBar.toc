@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: TriggerBar
-## Version: v1.1.0
+## Version: v1.2.0
 ## Notes: Shows the Gamepad Action Bar while a trigger is held
 ## OptionalDeps: QuietUI
 ## SavedVariables: TriggerBarDB

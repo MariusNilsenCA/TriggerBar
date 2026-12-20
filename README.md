@@ -10,6 +10,7 @@ A World of Warcraft addon for playing with a gamepad.
   - units are colored by class (players) or reaction (NPCs), with Elite, Rare, Boss, Dead and AFK tags
   - items and world objects (loot, chests, nodes) are shown in gold
   - incomplete quest objectives (for example `3/8 Boars slain`) are listed under the name
+- **Names at the mouse cursor:** while the mouse cursor is visible, the same name display follows the cursor. You don't have to hold any buttons. You can turn this off in `/trigbar`.
 - **Hidden elements:** some parts of the controller UI are see-through unless you hold a button. By default the left and right shoulder icons and their backgrounds (`LeftShoulderIcon`, `LeftShoulderBackground`, `RightShoulderIcon`, `RightShoulderBackground` on `GamepadMainActionBarFramePageUnit`) only show while you hold LB or RB. The shadow behind the controller layout (every element whose name starts with `Gamepad` and ends with `BackgroundFocus`) is always hidden.
 - Values the game marks as secret in combat are skipped, so the addon doesn't throw errors.
 
@@ -28,6 +29,7 @@ Type `/trigbar` to open the settings window, or find **TriggerBar** under **Opti
 | Show cross bar on trigger | on | Action bar fully visible while a trigger or shoulder is held, or you have a target |
 | Hide reticle dot | on | Reticle hidden until both triggers are held |
 | Show name above the dot | on | Name display while both triggers are held |
+| Also at the mouse cursor | on | Name display at the cursor while it is visible, no buttons needed |
 | Items and objects | on | Names of loot, chests and nodes |
 | Quest objectives | on | Incomplete quest objectives |
 | Race / creature type | off | Race or creature type in the info line |

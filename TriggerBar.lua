@@ -8,6 +8,7 @@ local DEFAULTS = {
   crossBar      = true,   -- action bar fully visible while a trigger/shoulder is held or you have a target
   reticle       = true,   -- reticle dot hidden until both triggers are held
   names         = true,   -- name display above the dot
+  cursor        = true,   -- name display at the mouse cursor too, while the cursor is visible
   objects       = true,   -- names of items and objects (loot, chests, nodes)
   quests        = true,   -- incomplete quest objectives
   type          = false,  -- race / creature type (Humanoid, Beast ...)
@@ -19,11 +20,11 @@ local DEFAULTS = {
 local DB = CopyTable and CopyTable(DEFAULTS) or {}
 if not CopyTable then for k, v in pairs(DEFAULTS) do DB[k] = v end end
 
--- Name display (like HoverName), shown with the dot
-local UNITS = { "mouseover" }  -- only the unit under the dot
+-- Name display (like HoverName), shown with the dot or at the mouse cursor
+local UNITS = { "mouseover" }  -- only the unit under the dot or cursor
 local NAME_SIZE = 14
 local INFO_SIZE = 11
-local NAME_OFFSET_Y = 10  -- space between the dot and the text
+local NAME_OFFSET_Y = 10  -- space between the dot (or cursor) and the text
 
 -- Cross bar
 local shown = false
@@ -197,15 +198,52 @@ nf:SetFrameStrata("TOOLTIP")
 nf:Hide()
 
 -- From the bottom up: quest lines, name, info line, guild.
-local questText = nf:CreateFontString(nil, "OVERLAY")
-questText:SetFont(STANDARD_TEXT_FONT, INFO_SIZE, "OUTLINE")
-questText:SetJustifyH("CENTER")
-questText:SetWordWrap(false)
-questText:SetPoint("BOTTOM", nf, "BOTTOM", 0, 0)
+-- Each quest line has its own text, because a "secret" line (in dungeons) can
+-- only be passed to SetText, never joined with other text.
+local MAX_QUEST_LINES = 6
+local questLines = {}  -- index 1 is the bottom line
+
+local function QuestLineText(i)
+  local fs = questLines[i]
+  if fs then return fs end
+  fs = nf:CreateFontString(nil, "OVERLAY")
+  fs:SetFont(STANDARD_TEXT_FONT, INFO_SIZE, "OUTLINE")
+  fs:SetJustifyH("CENTER")
+  fs:SetWordWrap(false)
+  fs:SetTextColor(1, 1, 1)
+  if i == 1 then
+    fs:SetPoint("BOTTOM", nf, "BOTTOM", 0, 0)
+  else
+    fs:SetPoint("BOTTOM", QuestLineText(i - 1), "TOP", 0, 1)
+  end
+  questLines[i] = fs
+  return fs
+end
 
 local nameText = nf:CreateFontString(nil, "OVERLAY")
 nameText:SetFont(STANDARD_TEXT_FONT, NAME_SIZE, "OUTLINE")
-nameText:SetPoint("BOTTOM", questText, "TOP", 0, 2)
+nameText:SetPoint("BOTTOM", nf, "BOTTOM", 0, 0)
+
+-- Shows the quest lines (in tooltip order, top first) under the name.
+local function ShowQuestLines(list)
+  local n = math.min(#list, MAX_QUEST_LINES)
+  for i = 1, n do
+    local fs = QuestLineText(i)
+    -- The last line of the list goes at the bottom
+    pcall(fs.SetText, fs, list[n - i + 1])
+    fs:Show()
+  end
+  for i = n + 1, #questLines do
+    questLines[i]:SetText("")
+    questLines[i]:Hide()
+  end
+  nameText:ClearAllPoints()
+  if n > 0 then
+    nameText:SetPoint("BOTTOM", questLines[n], "TOP", 0, 2)
+  else
+    nameText:SetPoint("BOTTOM", nf, "BOTTOM", 0, 0)
+  end
+end
 
 local infoText = nf:CreateFontString(nil, "OVERLAY")
 infoText:SetFont(STANDARD_TEXT_FONT, INFO_SIZE, "OUTLINE")
@@ -264,21 +302,25 @@ local function IsIncomplete(text)
   return true
 end
 
+-- Returns a list of quest lines to show. A line whose text is secret (in
+-- dungeons) cannot be read, so it is shown as it is, even when complete.
 local function QuestFromData(data)
-  if type(data) ~= "table" or type(data.lines) ~= "table" then return "" end
+  local out = {}
+  if type(data) ~= "table" or type(data.lines) ~= "table" then return out end
   local objType = (Enum and Enum.TooltipDataLineType
     and Enum.TooltipDataLineType.QuestObjective) or 8
-  local out = {}
   for _, line in ipairs(data.lines) do
     local t = Safe(line.type)
     if t == objType then
-      local text = Safe(line.leftText)
-      if type(text) == "string" and IsIncomplete(text) then
-        out[#out + 1] = text
+      local raw = line.leftText
+      if issecretvalue and issecretvalue(raw) then
+        out[#out + 1] = raw
+      elseif type(raw) == "string" and IsIncomplete(raw) then
+        out[#out + 1] = raw
       end
     end
   end
-  return table.concat(out, "\n")
+  return out
 end
 
 local function UnitTooltipData(u)
@@ -292,7 +334,8 @@ local function QuestLines(u)
 end
 
 -- Items and objects: they are not units. We ask for the tooltip data of the
--- object under the cursor, and then for the game tooltip text.
+-- object under the cursor. The GameTooltip text is not used: it stays there while
+-- the tooltip fades out, so the name would linger after the cursor moved away.
 local function WorldCursorData()
   if not (C_TooltipInfo and C_TooltipInfo.GetWorldCursor) then return nil end
   local ok, data = pcall(C_TooltipInfo.GetWorldCursor)
@@ -301,21 +344,31 @@ local function WorldCursorData()
   end
 end
 
--- Returns name, tooltip data (data can be nil)
+-- With a controller, the world cursor data also describes the soft target: the thing
+-- you are facing, even when the dot or cursor is not on it. Only called when there is
+-- no mouseover unit, so data about a unit is always the soft target.
+local function IsOnlySoftTarget(data)
+  local unitType = Enum and Enum.TooltipDataType and Enum.TooltipDataType.Unit
+  local dataType = Safe(data.type)
+  if unitType and dataType == unitType then return true end
+  local guid = Safe(data.guid)
+  if not guid or guid ~= Safe(UnitGUID("softinteract")) then return false end
+  -- An object that is the soft target: is the dot or cursor on it as well?
+  if Safe(UnitGUID("mouseover")) == guid then return false end
+  return not (UnitIsGameObject and Safe(UnitIsGameObject("mouseover")))
+end
+
+-- Returns name, tooltip data
 local function ObjectInfo()
   local data = WorldCursorData()
-  if data and data.lines[1] then
+  if data and data.lines[1] and not IsOnlySoftTarget(data) then
     local name = Safe(data.lines[1].leftText)
     if type(name) == "string" and name ~= "" then return name, data end
   end
-  if GameTooltip and GameTooltip:IsShown() and GameTooltip:GetOwner() == UIParent
-     and GameTooltipTextLeft1 then
-    local name = Safe(GameTooltipTextLeft1:GetText())
-    if type(name) == "string" and name ~= "" then return name, nil end
-  end
 end
 
-local questCache, lastKey, questTick = "", nil, 0
+local NO_QUESTS = {}
+local questCache, lastKey, questTick = NO_QUESTS, nil, 0
 
 local function SetQuest(key, getter)
   questTick = questTick + 1
@@ -323,11 +376,36 @@ local function SetQuest(key, getter)
     lastKey, questTick = key, 0
     questCache = getter()
   end
-  questText:SetText(questCache)
-  questText:SetTextColor(1, 1, 1)
+  ShowQuestLines(questCache)
 end
 
-local function UpdateName(level)
+-- The mouse cursor is visible and over the game world, not over a window or button.
+local function CursorOnWorld()
+  if not (DB.names and DB.cursor) or not IsCursorVisible() then return false end
+  local foci = GetMouseFoci and GetMouseFoci()
+  local focus = foci and foci[1]
+  return focus == nil or focus == WorldFrame
+end
+
+local function MoveToCursor()
+  local x, y = GetCursorPosition()
+  local scale = nf:GetEffectiveScale()
+  nf:ClearAllPoints()
+  nf:SetPoint("BOTTOM", UIParent, "BOTTOMLEFT", x / scale, y / scale + NAME_OFFSET_Y)
+end
+
+-- The unit in the name display (nil for an object).
+local shownUnit, shownGUID
+
+-- Checked every frame, so the name goes away as soon as nothing is under the dot or cursor.
+local function TargetChanged()
+  local u = FindUnit()
+  if u ~= shownUnit then return true end
+  if u then return Safe(UnitGUID(u)) ~= shownGUID end
+  return ObjectInfo() == nil
+end
+
+local function UpdateName(level, atCursor)
   if not DB.names or level <= 0 then
     nf:Hide()
     return
@@ -343,13 +421,19 @@ local function UpdateName(level)
     return
   end
 
-  -- Put the text above the dot
-  local anchor = RET and ((RET.Icons and RET.Icons.StandardIcon) or RET)
-  nf:ClearAllPoints()
-  if anchor then
-    nf:SetPoint("BOTTOM", anchor, "TOP", 0, NAME_OFFSET_Y)
+  shownUnit, shownGUID = u, u and Safe(UnitGUID(u))
+
+  -- Put the text above the cursor or the dot
+  if atCursor then
+    MoveToCursor()
   else
-    nf:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
+    local anchor = RET and ((RET.Icons and RET.Icons.StandardIcon) or RET)
+    nf:ClearAllPoints()
+    if anchor then
+      nf:SetPoint("BOTTOM", anchor, "TOP", 0, NAME_OFFSET_Y)
+    else
+      nf:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
+    end
   end
 
   if u then
@@ -362,7 +446,7 @@ local function UpdateName(level)
       local guid = Safe(UnitGUID(u))
       SetQuest(u .. tostring(guid), function() return QuestLines(u) end)
     else
-      questText:SetText("")
+      ShowQuestLines(NO_QUESTS)
     end
 
     local guild = DB.guild and Safe(GetGuildInfo(u))
@@ -376,7 +460,7 @@ local function UpdateName(level)
     if DB.quests and objData then
       SetQuest("obj:" .. objName, function() return QuestFromData(WorldCursorData()) end)
     else
-      questText:SetText("")
+      ShowQuestLines(NO_QUESTS)
     end
   end
 
@@ -415,6 +499,7 @@ end)
 
 local nameT = 0
 local retWasOn = true
+local wasAtCursor = false
 
 f:SetScript("OnUpdate", function(_, elapsed)
   local both = BothTriggers() and true or false
@@ -439,13 +524,19 @@ f:SetScript("OnUpdate", function(_, elapsed)
   if RET and not DB.reticle and retWasOn then rawSet(RET, retGame) end
   retWasOn = DB.reticle
 
-  -- Name display: follows the dot
+  -- Name display: follows the mouse cursor while it is visible, otherwise the dot
+  local atCursor = CursorOnWorld()
+  local nameLevel = atCursor and 1 or retLevel
   nameT = nameT + elapsed
-  if nameT >= 0.1 then
+  if nameT >= 0.1 or atCursor ~= wasAtCursor or (nf:IsShown() and TargetChanged()) then
     nameT = 0
-    UpdateName(retLevel)
+    wasAtCursor = atCursor
+    UpdateName(nameLevel, atCursor)
   end
-  if nf:IsShown() then nf:SetAlpha(retLevel) end
+  if nf:IsShown() then
+    nf:SetAlpha(nameLevel)
+    if atCursor then MoveToCursor() end
+  end
 
   -- Cross bar
   if not BAR then return end
@@ -475,6 +566,8 @@ local OPTIONS = {
   { header = "Name display" },
   { key = "names", label = "Show name above the dot",
     tip = "While both triggers are held, the name of the unit or object under the dot is shown." },
+  { key = "cursor", parent = "names", label = "Also at the mouse cursor",
+    tip = "While the mouse cursor is visible, the name of the unit or object under it is shown above it. No buttons needed." },
   { key = "objects", parent = "names", label = "Items and objects",
     tip = "Show names of loot, chests and gathering nodes." },
   { key = "quests", parent = "names", label = "Quest objectives",
@@ -729,12 +822,22 @@ SlashCmdList["TRIGBAR"] = function(msg)
     local u = FindUnit()
     if u then
       local q = QuestLines(u)
-      print("quest lines:", q ~= "" and q or "(none)")
+      if #q == 0 then print("quest lines: (none)") end
+      for i, line in ipairs(q) do
+        -- print can show a secret value; it is never joined with other text here
+        local secret = issecretvalue and issecretvalue(line)
+        if not pcall(print, "quest line " .. i .. (secret and " (secret):" or ":"), line) then
+          print("quest line " .. i .. ": (secret, can't be printed)")
+        end
+      end
     end
 
     print("GetWorldCursor exists:", C_TooltipInfo and C_TooltipInfo.GetWorldCursor ~= nil)
     local data = WorldCursorData()
     if data then
+      print("  type:", Safe(data.type), "guid:", Safe(data.guid), "only the soft target:", IsOnlySoftTarget(data))
+      print("  soft target guid:", Safe(UnitGUID("softinteract")), "mouseover guid:", Safe(UnitGUID("mouseover")),
+        "mouseover is object:", UnitIsGameObject and Safe(UnitIsGameObject("mouseover")))
       for i, line in ipairs(data.lines) do
         print("  world cursor line", i, Safe(line.leftText))
         if i >= 4 then break end
