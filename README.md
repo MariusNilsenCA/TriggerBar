@@ -37,6 +37,7 @@ Type `/trigbar` to open the settings window, or find **TriggerBar** under **Opti
 | Guild | off | The `<guild>` line |
 | Hide shoulder icons | on | LB / RB icons only show while LB or RB is held |
 | Hide controller shadow | on | Shadow behind the controller layout always hidden |
+| Hide macro names | on | Macro names on the action buttons always hidden |
 
 Font sizes, fade speed and text offset are still values at the top of `TriggerBar.lua`:
 

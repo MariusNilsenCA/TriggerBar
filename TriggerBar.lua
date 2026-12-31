@@ -16,6 +16,7 @@ local DEFAULTS = {
   guild         = false,  -- the <guild> line
   hideShoulders = true,   -- shoulder icons only shown while LB/RB is held
   hideShadow    = true,   -- shadow behind the controller layout always hidden
+  hideMacroNames = true,  -- macro names on the action buttons always hidden
 }
 local DB = CopyTable and CopyTable(DEFAULTS) or {}
 if not CopyTable then for k, v in pairs(DEFAULTS) do DB[k] = v end end
@@ -82,7 +83,13 @@ local HIDDEN = {
   { path = "GamepadMainActionBarFramePageUnit.RightShoulderIcon",       show = Shoulders, key = "hideShoulders" },
   { path = "GamepadMainActionBarFramePageUnit.RightShoulderBackground", show = Shoulders, key = "hideShoulders" },
   { match = "^Gamepad.*BackgroundFocus$",                               show = Never,     key = "hideShadow" },  -- the shadow
+  { match = "^ActionButton%d+Name$",                                    show = Never,     key = "hideMacroNames" },
+  { match = "^MultiBar%a+Button%d+Name$",                               show = Never,     key = "hideMacroNames" },
 }
+
+-- The macro name text of every action button under these frames (the Gamepad UI's buttons have
+-- no names of their own, so they are found by looking through the frames).
+local MACRO_ROOTS = { "GamepadMainActionBarFrame" }
 
 -- Finds the element for a path like "FrameName.Part.Part".
 -- A part like "#3" means the 3rd texture/text of the frame (for parts without a name).
@@ -121,11 +128,29 @@ end
 
 -- Looks for elements that were not found yet. Matching names means going
 -- through all global names, so that only happens every few seconds.
+local function FindMacroNames()
+  local function walk(obj, depth)
+    local name = obj.Name
+    if type(name) == "table" and name.IsObjectType and name:IsObjectType("FontString")
+      and (obj.action ~= nil or obj.GetAttribute) then
+      AddTarget(name, Never, "macro name", "hideMacroNames")
+    end
+    if depth < 6 and obj.GetChildren then
+      for _, c in ipairs({ obj:GetChildren() }) do walk(c, depth + 1) end
+    end
+  end
+  for _, root in ipairs(MACRO_ROOTS) do
+    local obj = _G[root]
+    if obj then walk(obj, 0) end
+  end
+end
+
 local scanT = 0
 local function FindTargets(elapsed)
   scanT = scanT - elapsed
   if scanT > 0 then return end
   scanT = 5
+  if DB.hideMacroNames then FindMacroNames() end
   for _, h in ipairs(HIDDEN) do
     if h.path and not h.found then
       local obj = Resolve(h.path)
@@ -578,6 +603,8 @@ local OPTIONS = {
   { header = "Hidden elements" },
   { key = "hideShoulders", label = "Hide shoulder icons",
     tip = "The LB / RB icons and their backgrounds only show while LB or RB is held." },
+  { key = "hideMacroNames", label = "Hide macro names",
+    tip = "Always hide the macro names on the action buttons." },
   { key = "hideShadow", label = "Hide controller shadow",
     tip = "Always hide the shadow behind the controller layout." },
 }
